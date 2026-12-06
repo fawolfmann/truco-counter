@@ -1,5 +1,6 @@
 // Anotador de truco: UI wiring. Game rules live in lib/score.js, persistence in lib/storage.js.
 import { h, s } from "./lib/dom.js";
+import { classify } from "./lib/gestures.js";
 import { inset, sticksFor } from "./lib/matches.js";
 import {
   HALF, POINTS_PER_BOX, TEAMS, addPoints, boxes, rename, restart, scoreLabel, setTarget, undo, winner,
@@ -106,8 +107,41 @@ function commit(next) {
 
 function change(team, delta) {
   if (delta > 0 && winner(state)) return;
+  if (delta < 0 && state.scores[team] === 0) return;
   navigator.vibrate?.(HAPTIC_MS);
   commit(addPoints(state, team, delta));
+}
+
+// ---------- board gestures: double-tap a side to add, swipe down to subtract ----------
+
+let gestureStart = null;
+let lastTap = null;
+
+/** Which team's half of the board the pointer is on (left = first team), or null outside the board field. */
+function teamAt(event) {
+  const field = event.target.closest?.(".board-field");
+  if (!field) return null;
+  const { left, width } = field.getBoundingClientRect();
+  return event.clientX < left + width / 2 ? TEAMS[0] : TEAMS[1];
+}
+
+const sample = (event, team) => ({ x: event.clientX, y: event.clientY, t: event.timeStamp, team });
+
+function wireGestures() {
+  board.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary) return;
+    const team = teamAt(event);
+    gestureStart = team ? sample(event, team) : null;
+  });
+  board.addEventListener("pointerup", (event) => {
+    if (!event.isPrimary || !gestureStart) return;
+    const result = classify(gestureStart, sample(event, gestureStart.team), lastTap);
+    gestureStart = null;
+    lastTap = result.tap;
+    if (result.kind === "double-tap") change(result.team, 1);
+    else if (result.kind === "swipe-down") change(result.team, -1);
+  });
+  board.addEventListener("pointercancel", () => { gestureStart = null; });
 }
 
 // ---------- dialogs ----------
@@ -195,6 +229,7 @@ window.addEventListener("storage", () => {
 document.addEventListener("visibilitychange", keepAwake);
 
 wireDialogs();
+wireGestures();
 render();
 keepAwake();
 registerServiceWorker();

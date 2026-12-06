@@ -154,6 +154,8 @@ button:disabled { cursor: default; }
   flex-direction: column;
   min-height: 0;
   margin-top: 10px;
+  /* the field takes double-tap and swipe-down gestures: no browser scroll, zoom or pull-to-refresh here */
+  touch-action: none;
 }
 
 /* the line down the middle, like on the paper */
@@ -391,6 +393,7 @@ button:disabled { cursor: default; }
 .segmented input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
 
 .hint { font-size: 0.85rem; color: var(--danger); }
+.tip { margin: 0; font-size: 0.85rem; opacity: 0.8; }
 
 .sheet-actions {
   display: grid;
